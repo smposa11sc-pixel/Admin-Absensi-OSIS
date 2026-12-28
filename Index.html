@@ -73,6 +73,16 @@
         radial-gradient(circle at 30% 80%, rgba(56, 189, 248, 0.14), transparent 38%);
     }
 
+    /* KANVAS KUCING OREN 3D MENGIKUTI KURSOR / JARI */
+    #kucing3dCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 20;
+      pointer-events: none;
+    }
+
     .container {
       position: relative;
       z-index: 1;
@@ -354,6 +364,7 @@
   <div class="parallax-bg bg-grid"></div>
   <div class="parallax-bg bg-aurora"></div>
   <div class="parallax-bg bg-glow" id="bgGlow"></div>
+  <canvas id="kucing3dCanvas" aria-hidden="true"></canvas>
 
   <div class="container">
     <h2>Admin Absensi OSIS</h2>
@@ -395,11 +406,495 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
     const bgGlow = document.getElementById('bgGlow');
     window.addEventListener('scroll', () => {
       bgGlow.style.transform = `translate3d(0, ${-window.scrollY * 0.25}px, 0)`;
     }, { passive: true });
+
+    // KUCING OREN 3D DENGAN TEKSTUR BELANG, BULU & BAYANGAN
+    (function initKucing3D() {
+      const canvas = document.getElementById('kucing3dCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+
+      const scene = new THREE.Scene();
+
+      const viewHeight = 8;
+      let aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      const camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 60);
+      camera.position.set(0, 0.8, 10);
+
+      function getWorldBoundsAtZ(zPlane) {
+        const dist = camera.position.z - zPlane;
+        const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * dist;
+        const halfW = halfH * camera.aspect;
+        return { halfW, halfH };
+      }
+
+      // Pencahayaan & bayangan
+      const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0x64748b, 0.85);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.85);
+      dirLight.position.set(4.5, 6.5, 5.5);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 20;
+      const d = 5.5;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0xfdba74, 0.9, 14);
+      rimLight.position.set(-3, 2, -2);
+      scene.add(rimLight);
+
+      // Bidang bayangan halus di bawah kucing
+      const shadowPlaneGeo = new THREE.PlaneGeometry(3.2, 2.2);
+      const shadowPlaneMat = new THREE.ShadowMaterial({ opacity: 0.24 });
+      const shadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
+      shadowPlane.rotation.x = -Math.PI / 2;
+      shadowPlane.position.set(0, -0.78, 0);
+      shadowPlane.receiveShadow = true;
+      scene.add(shadowPlane);
+
+      // Tekstur prosedural: belang kucing oren + goresan bulu & bump map
+      function buatTeksturKucing() {
+        const w = 512;
+        const h = 512;
+        const colorCanvas = document.createElement('canvas');
+        colorCanvas.width = w;
+        colorCanvas.height = h;
+        const ctx = colorCanvas.getContext('2d');
+
+        const bumpCanvas = document.createElement('canvas');
+        bumpCanvas.width = w;
+        bumpCanvas.height = h;
+        const bctx = bumpCanvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#fb923c');
+        grad.addColorStop(0.55, '#f97316');
+        grad.addColorStop(1, '#ea580c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        bctx.fillStyle = '#808080';
+        bctx.fillRect(0, 0, w, h);
+
+        // Belang oren tua
+        ctx.fillStyle = 'rgba(154, 52, 18, 0.36)';
+        for (let i = 0; i < 9; i++) {
+          const x = 45 + i * 52;
+          ctx.beginPath();
+          ctx.ellipse(x, h * 0.5, 11, h * 0.38, Math.sin(i) * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Goresan bulu halus pada tekstur warna & bump
+        for (let i = 0; i < 4200; i++) {
+          const x = Math.random() * w;
+          const y = Math.random() * h;
+          const len = 5 + Math.random() * 9;
+          const angle = Math.PI * 0.45 + (Math.random() - 0.5) * 0.45;
+          const dx = Math.cos(angle) * len;
+          const dy = Math.sin(angle) * len;
+
+          const terang = Math.random() > 0.45;
+          ctx.strokeStyle = terang
+            ? 'rgba(255, 224, 178, 0.22)'
+            : 'rgba(124, 45, 18, 0.22)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + dx, y + dy);
+          ctx.stroke();
+
+          bctx.strokeStyle = terang ? 'rgba(215, 215, 215, 0.35)' : 'rgba(55, 55, 55, 0.35)';
+          bctx.lineWidth = 1.1;
+          bctx.beginPath();
+          bctx.moveTo(x, y);
+          bctx.lineTo(x + dx, y + dy);
+          bctx.stroke();
+        }
+
+        const map = new THREE.CanvasTexture(colorCanvas);
+        map.colorSpace = THREE.SRGBColorSpace;
+        map.wrapS = THREE.RepeatWrapping;
+        map.wrapT = THREE.RepeatWrapping;
+
+        const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+        bumpMap.wrapS = THREE.RepeatWrapping;
+        bumpMap.wrapT = THREE.RepeatWrapping;
+
+        return { map, bumpMap };
+      }
+
+      const { map: furColorMap, bumpMap: furBumpMap } = buatTeksturKucing();
+
+      const furMat = new THREE.MeshStandardMaterial({
+        map: furColorMap,
+        bumpMap: furBumpMap,
+        bumpScale: 0.035,
+        roughness: 0.82,
+        metalness: 0.02
+      });
+
+      const creamMat = new THREE.MeshStandardMaterial({
+        color: 0xffedd5,
+        bumpMap: furBumpMap,
+        bumpScale: 0.02,
+        roughness: 0.85,
+        metalness: 0.0
+      });
+
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.3,
+        metalness: 0.1
+      });
+
+      const pinkMat = new THREE.MeshStandardMaterial({
+        color: 0xfb7185,
+        roughness: 0.55
+      });
+
+      // Grup utama kucing 3D
+      const catRoot = new THREE.Group();
+      scene.add(catRoot);
+
+      // Badan
+      const bodyGeo = new THREE.SphereGeometry(0.58, 28, 24);
+      bodyGeo.scale(1.18, 0.92, 0.95);
+      const bodyMesh = new THREE.Mesh(bodyGeo, furMat);
+      bodyMesh.position.set(-0.08, -0.35, 0);
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      catRoot.add(bodyMesh);
+
+      // Dada putih/krem
+      const chestGeo = new THREE.SphereGeometry(0.38, 20, 18);
+      chestGeo.scale(0.85, 0.95, 0.85);
+      const chestMesh = new THREE.Mesh(chestGeo, creamMat);
+      chestMesh.position.set(0.32, -0.32, 0.18);
+      chestMesh.castShadow = true;
+      catRoot.add(chestMesh);
+
+      // Kepala
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0.38, 0.16, 0.06);
+      catRoot.add(headGroup);
+
+      const headGeo = new THREE.SphereGeometry(0.46, 28, 24);
+      headGeo.scale(1.06, 0.98, 1.0);
+      const headMesh = new THREE.Mesh(headGeo, furMat);
+      headMesh.castShadow = true;
+      headMesh.receiveShadow = true;
+      headGroup.add(headMesh);
+
+      // Moncong krem
+      const muzzleGeo = new THREE.SphereGeometry(0.18, 16, 14);
+      muzzleGeo.scale(1.0, 0.78, 1.05);
+      const muzzleMesh = new THREE.Mesh(muzzleGeo, creamMat);
+      muzzleMesh.position.set(0.28, -0.09, 0.28);
+      headGroup.add(muzzleMesh);
+
+      // Telinga kiri & kanan
+      function buatTelinga(zPos) {
+        const earGroup = new THREE.Group();
+        const outerGeo = new THREE.ConeGeometry(0.17, 0.34, 16);
+        const outerMesh = new THREE.Mesh(outerGeo, furMat);
+        outerMesh.castShadow = true;
+        earGroup.add(outerMesh);
+
+        const innerGeo = new THREE.ConeGeometry(0.10, 0.22, 12);
+        const innerMesh = new THREE.Mesh(innerGeo, pinkMat);
+        innerMesh.position.set(0.02, -0.02, 0.04);
+        earGroup.add(innerMesh);
+
+        earGroup.position.set(-0.04, 0.42, zPos);
+        earGroup.rotation.z = 0.22;
+        earGroup.rotation.x = zPos > 0 ? 0.2 : -0.2;
+        headGroup.add(earGroup);
+      }
+      buatTelinga(0.22);
+      buatTelinga(-0.22);
+
+      // Mata & hidung
+      function buatMata(zPos) {
+        const eyeGeo = new THREE.SphereGeometry(0.065, 14, 14);
+        const eyeMesh = new THREE.Mesh(eyeGeo, darkMat);
+        eyeMesh.position.set(0.33, 0.05, zPos);
+        headGroup.add(eyeMesh);
+
+        const shineGeo = new THREE.SphereGeometry(0.022, 10, 10);
+        const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const shineMesh = new THREE.Mesh(shineGeo, shineMat);
+        shineMesh.position.set(0.37, 0.075, zPos + (zPos > 0 ? 0.032 : -0.032));
+        headGroup.add(shineMesh);
+      }
+      buatMata(0.16);
+      buatMata(-0.16);
+
+      const noseGeo = new THREE.ConeGeometry(0.045, 0.05, 8);
+      const noseMesh = new THREE.Mesh(noseGeo, pinkMat);
+      noseMesh.rotation.z = Math.PI;
+      noseMesh.position.set(0.44, -0.03, 0);
+      headGroup.add(noseMesh);
+
+      // Kumis
+      const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xfff7ed });
+      const whiskerGeo = new THREE.CylinderGeometry(0.006, 0.006, 0.26, 6);
+      whiskerGeo.rotateZ(Math.PI / 2);
+      [-0.08, 0.08].forEach((zOff) => {
+        [-0.06, -0.12].forEach((yOff, idx) => {
+          const wMesh = new THREE.Mesh(whiskerGeo, whiskerMat);
+          wMesh.position.set(0.35, yOff, zOff * 3.6);
+          wMesh.rotation.y = (zOff > 0 ? -0.25 : 0.25) + (idx === 0 ? 0.08 : -0.08);
+          headGroup.add(wMesh);
+        });
+      });
+
+      // Kaki
+      const pawPositions = [
+        [0.24, -0.72, 0.26],
+        [0.24, -0.72, -0.26],
+        [-0.42, -0.72, 0.26],
+        [-0.42, -0.72, -0.26]
+      ];
+      const legGeo = new THREE.CapsuleGeometry(0.095, 0.16, 8, 12);
+      pawPositions.forEach(([x, y, z]) => {
+        const leg = new THREE.Mesh(legGeo, furMat);
+        leg.position.set(x, y, z);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        catRoot.add(leg);
+
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), creamMat);
+        paw.position.set(x + 0.02, y - 0.11, z);
+        paw.castShadow = true;
+        catRoot.add(paw);
+      });
+
+      // Ekor
+      const tailGroup = new THREE.Group();
+      tailGroup.position.set(-0.68, -0.25, 0);
+      catRoot.add(tailGroup);
+
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(-0.32, 0.14, 0.06),
+        new THREE.Vector3(-0.56, 0.42, -0.04),
+        new THREE.Vector3(-0.65, 0.72, 0.05)
+      ]);
+      const tailGeo = new THREE.TubeGeometry(tailCurve, 20, 0.085, 12, false);
+      const tailMesh = new THREE.Mesh(tailGeo, furMat);
+      tailMesh.castShadow = true;
+      tailGroup.add(tailMesh);
+
+      // Helai-helai bulu 3D (InstancedMesh) di sekitar tubuh & kepala
+      const strandCount = 650;
+      const strandGeo = new THREE.ConeGeometry(0.016, 0.12, 5);
+      strandGeo.translate(0, 0.06, 0);
+      const strandMat = new THREE.MeshStandardMaterial({
+        color: 0xfb923c,
+        roughness: 0.78,
+        metalness: 0.0
+      });
+      const furStrands = new THREE.InstancedMesh(strandGeo, strandMat, strandCount);
+      furStrands.castShadow = false;
+      catRoot.add(furStrands);
+
+      const baseStrandMatrices = [];
+      const dummy = new THREE.Object3D();
+      const tempColor = new THREE.Color();
+
+      for (let i = 0; i < strandCount; i++) {
+        const diKepala = i < 180;
+        let px, py, pz, nx, ny, nz;
+
+        if (diKepala) {
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * 2.0 * Math.PI;
+          const phi = Math.acos(2.0 * v - 1.0);
+          const rx = 0.48;
+          const ry = 0.45;
+          const rz = 0.46;
+          nx = Math.sin(phi) * Math.cos(theta);
+          ny = Math.cos(phi);
+          nz = Math.sin(phi) * Math.sin(theta);
+          px = 0.38 + rx * nx;
+          py = 0.16 + ry * ny;
+          pz = 0.06 + rz * nz;
+        } else {
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * 2.0 * Math.PI;
+          const phi = Math.acos(2.0 * v - 1.0);
+          const rx = 0.67;
+          const ry = 0.52;
+          const rz = 0.53;
+          nx = Math.sin(phi) * Math.cos(theta);
+          ny = Math.cos(phi);
+          nz = Math.sin(phi) * Math.sin(theta);
+          px = -0.08 + rx * nx;
+          py = -0.35 + ry * ny;
+          pz = rz * nz;
+        }
+
+        dummy.position.set(px, py, pz);
+        const dirVec = new THREE.Vector3(nx * 0.85, ny * 0.85 + 0.35, nz * 0.85).normalize();
+        dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec);
+        const skalaBulu = 0.7 + Math.random() * 0.85;
+        dummy.scale.set(1, skalaBulu, 1);
+        dummy.updateMatrix();
+
+        furStrands.setMatrixAt(i, dummy.matrix);
+        baseStrandMatrices.push({
+          matrix: dummy.matrix.clone(),
+          phase: Math.random() * Math.PI * 2
+        });
+
+        const shade = Math.random();
+        if (shade < 0.25) {
+          tempColor.setHex(0xc2410c);
+        } else if (shade < 0.8) {
+          tempColor.setHex(0xfb923c);
+        } else {
+          tempColor.setHex(0xffedd5);
+        }
+        furStrands.setColorAt(i, tempColor);
+      }
+      furStrands.instanceMatrix.needsUpdate = true;
+      if (furStrands.instanceColor) furStrands.instanceColor.needsUpdate = true;
+
+      // Pergerakan mengikuti kursor / sentuhan jari
+      let targetWorldX = 0;
+      let targetWorldY = 0.3;
+      let currentX = 0;
+      let currentY = 0.3;
+      let arahKanan = true;
+      let pointerAktif = false;
+
+      function updatePointer(clientX, clientY) {
+        const { halfW, halfH } = getWorldBoundsAtZ(0);
+        const nx = (clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+        const ny = -((clientY / Math.max(window.innerHeight, 1)) * 2 - 1);
+
+        const nextX = nx * (halfW - 0.85);
+        const nextY = THREE.MathUtils.clamp(ny * (halfH - 0.85), -halfH + 1.1, halfH - 0.9);
+
+        if (nextX > targetWorldX + 0.04) arahKanan = true;
+        else if (nextX < targetWorldX - 0.04) arahKanan = false;
+
+        targetWorldX = nextX;
+        targetWorldY = nextY;
+        if (!pointerAktif) {
+          currentX = targetWorldX;
+          currentY = targetWorldY;
+          pointerAktif = true;
+        }
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        updatePointer(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      const posTemp = new THREE.Vector3();
+      const quatTemp = new THREE.Quaternion();
+      const scaleTemp = new THREE.Vector3();
+      const swayQuat = new THREE.Quaternion();
+      const swayEuler = new THREE.Euler();
+
+      function animate() {
+        const t = clock.getElapsedTime();
+
+        if (pointerAktif) {
+          currentX += (targetWorldX - currentX) * 0.11;
+          currentY += (targetWorldY - currentY) * 0.11;
+        } else {
+          currentX = Math.sin(t * 0.9) * 1.1;
+          currentY = 0.2 + Math.cos(t * 1.3) * 0.35;
+          arahKanan = Math.cos(t * 0.9) >= 0;
+        }
+
+        const speedX = targetWorldX - currentX;
+        const speedY = targetWorldY - currentY;
+
+        catRoot.position.set(currentX, currentY + Math.sin(t * 4.2) * 0.04, 0);
+
+        const targetYaw = arahKanan ? 0.18 : Math.PI - 0.18;
+        catRoot.rotation.y += (targetYaw - catRoot.rotation.y) * 0.14;
+        catRoot.rotation.z = THREE.MathUtils.clamp(-speedY * 0.14, -0.25, 0.25);
+
+        // Gerak kepala & ekor
+        headGroup.rotation.z = Math.sin(t * 2.5) * 0.06 + THREE.MathUtils.clamp(speedY * 0.12, -0.2, 0.2);
+        tailGroup.rotation.z = Math.sin(t * 3.8) * 0.24 - THREE.MathUtils.clamp(speedX * 0.1, -0.25, 0.25);
+
+        // Bayangan mengikuti posisi kucing di bawahnya
+        shadowPlane.position.set(currentX * 0.96, currentY - 0.88, -0.05);
+
+        // Goyang halus pada helai-helai bulu 3D
+        const gerakIntensitas = Math.min(1.4, Math.hypot(speedX, speedY) * 1.5 + 0.35);
+        for (let i = 0; i < strandCount; i++) {
+          const item = baseStrandMatrices[i];
+          item.matrix.decompose(posTemp, quatTemp, scaleTemp);
+          swayEuler.set(
+            Math.sin(t * 5 + item.phase) * 0.14 * gerakIntensitas,
+            0,
+            Math.cos(t * 4.5 + item.phase) * 0.14 * gerakIntensitas
+          );
+          swayQuat.setFromEuler(swayEuler);
+          quatTemp.multiply(swayQuat);
+          dummy.position.copy(posTemp);
+          dummy.quaternion.copy(quatTemp);
+          dummy.scale.copy(scaleTemp);
+          dummy.updateMatrix();
+          furStrands.setMatrixAt(i, dummy.matrix);
+        }
+        furStrands.instanceMatrix.needsUpdate = true;
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+    })();
 
     // Ganti dengan URL Web App terbaru setelah Deploy ulang
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbwtrG8QMAB1VeN2-d8zwI5W1PQwpqXcTNNVf9gYVnUovv_VgdCpLF8KwfA-z-nQLxEI/exec";
