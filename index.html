@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Absensi OSIS</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: ui-rounded, "SF Pro Rounded", "SF Pro Text", system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: linear-gradient(135deg, #fde2e4, #e0f4ff);
+      min-height: 100vh;
+      padding: 28px 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .parallax-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 150vh;
+      pointer-events: none;
+      will-change: transform, background-position;
+    }
+
+    .bg-grid {
+      z-index: -3;
+      height: 100vh;
+      background-image:
+        linear-gradient(to right, rgba(203, 213, 225, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(203, 213, 225, 0.35) 1px, transparent 1px);
+      background-size: 24px 24px;
+      animation: geser 40s linear infinite;
+    }
+
+    @keyframes geser {
+      0% { background-position: 0 0; }
+      100% { background-position: 120px 120px; }
+    }
+
+    .bg-aurora {
+      z-index: -2;
+      height: 100vh;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.34), transparent 45%),
+        radial-gradient(circle at 82% 25%, rgba(167, 139, 250, 0.28), transparent 46%),
+        radial-gradient(circle at 55% 78%, rgba(45, 212, 191, 0.28), transparent 48%),
+        radial-gradient(circle at 20% 85%, rgba(244, 114, 182, 0.22), transparent 42%);
+      background-size: 160% 160%;
+      filter: blur(18px);
+      animation: auroraBergerak 26s ease-in-out infinite alternate;
+    }
+
+    @keyframes auroraBergerak {
+      0% { background-position: 0% 0%; }
+      50% { background-position: 100% 35%; }
+      100% { background-position: 25% 100%; }
+    }
+
+    .bg-glow {
+      z-index: -1;
+      background-image:
+        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.2), transparent 35%),
+        radial-gradient(circle at 85% 45%, rgba(125, 211, 252, 0.2), transparent 40%),
+        radial-gradient(circle at 30% 80%, rgba(56, 189, 248, 0.14), transparent 38%);
+    }
+
+    /* KUCING OREN MENGIKUTI KURSOR / JARI */
+    .kucing-follower {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 68px;
+      height: 68px;
+      z-index: 20;
+      pointer-events: none;
+      transform: translate3d(-120px, -120px, 0);
+      will-change: transform;
+      filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.22));
+    }
+
+    .kucing-inner {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.18s ease-out;
+    }
+
+    .kucing-inner.balik {
+      transform: scaleX(-1);
+    }
+
+    .kucing-ekor {
+      transform-origin: 18px 46px;
+      animation: goyangEkor 1.4s ease-in-out infinite alternate;
+    }
+
+    @keyframes goyangEkor {
+      0% { transform: rotate(-14deg); }
+      100% { transform: rotate(16deg); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 540px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 28px 22px;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 16px 38px rgba(15, 23, 42, 0.14),
+        0 0 28px rgba(167, 139, 250, 0.12),
+        inset 0 2px 2px rgba(255, 255, 255, 0.92),
+        inset 0 -2px 5px rgba(186, 230, 253, 0.35);
+      overflow: hidden;
+    }
+
+    .container::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -50%;
+      width: 200%;
+      height: 45%;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0.55), transparent);
+      pointer-events: none;
+    }
+
+    h2 {
+      text-align: center;
+      color: #0f172a;
+      margin-bottom: 14px;
+      font-weight: 800;
+      position: relative;
+      z-index: 1;
+    }
+
+    .filter-box {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .tgl-picker {
+      flex: 1;
+      padding: 11px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      border-radius: 15px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.8);
+      outline: none;
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.92),
+        0 3px 8px rgba(163, 177, 198, 0.18);
+    }
+
+    .refresh-btn {
+      padding: 11px 16px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8 65%, #2dd4bf);
+      color: white;
+      border: none;
+      border-radius: 15px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow:
+        0 6px 16px rgba(56, 189, 248, 0.28),
+        inset 0 2px 2px rgba(255, 255, 255, 0.5);
+      transition: 0.2s;
+    }
+
+    .refresh-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .list-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .item-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 13px 15px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      border-radius: 16px;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.92),
+        0 4px 10px rgba(163, 177, 198, 0.18);
+      color: #1e293b;
+    }
+
+    .nama-baris {
+      font-size: 15px;
+      font-weight: 800;
+      color: #0f172a;
+      word-break: break-word;
+    }
+
+    .detail-baris {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: white;
+      text-transform: lowercase;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge-masuk {
+      background: linear-gradient(135deg, #2dd4bf, #22c55e);
+    }
+
+    .badge-izin {
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+    }
+
+    .badge-sakit {
+      background: linear-gradient(135deg, #fb7185, #f43f5e);
+    }
+
+    .alasan-teks {
+      color: #334155;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .btn-hapus {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #fb7185, #ef4444);
+      color: white;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow:
+        0 4px 10px rgba(239, 68, 68, 0.25),
+        inset 0 2px 2px rgba(255, 255, 255, 0.4);
+      transition: 0.2s;
+    }
+
+    .btn-hapus:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn-hapus:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .kosong {
+      text-align: center;
+      padding: 18px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #64748b;
+      background: rgba(255, 255, 255, 0.55);
+      border-radius: 16px;
+    }
+
+    .pesan {
+      margin-top: 14px;
+      text-align: center;
+      font-weight: 700;
+      display: none;
+      padding: 12px;
+      border-radius: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .sukses {
+      color: #15803d;
+      background: rgba(220, 252, 231, 0.88);
+    }
+
+    .gagal {
+      color: #b91c1c;
+      background: rgba(254, 226, 226, 0.88);
+    }
+
+    /* BAGIAN RESET PASSWORD & EKSPOR REKAP DI BAWAH */
+    .panel-bawah {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.35);
+      position: relative;
+      z-index: 1;
+    }
+
+    .panel-judul {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 10px;
+    }
+
+    .reset-grid {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .reset-input {
+      flex: 1 1 140px;
+      padding: 11px 13px;
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      border-radius: 15px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.82);
+      outline: none;
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.92),
+        0 3px 8px rgba(163, 177, 198, 0.18);
+    }
+
+    .reset-input::placeholder {
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .reset-btn {
+      padding: 11px 16px;
+      background: linear-gradient(135deg, #f59e0b, #f97316);
+      color: white;
+      border: none;
+      border-radius: 15px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow:
+        0 6px 16px rgba(249, 115, 22, 0.28),
+        inset 0 2px 2px rgba(255, 255, 255, 0.45);
+      transition: 0.2s;
+    }
+
+    .reset-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .reset-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .ekspor-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .ekspor-select {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      border-radius: 15px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      background: rgba(255, 255, 255, 0.82);
+      outline: none;
+      box-shadow:
+        inset 0 2px 2px rgba(255, 255, 255, 0.92),
+        0 3px 8px rgba(163, 177, 198, 0.18);
+    }
+
+    .ekspor-btn {
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #2dd4bf, #22c55e);
+      color: white;
+      border: none;
+      border-radius: 15px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow:
+        0 6px 16px rgba(34, 197, 94, 0.28),
+        inset 0 2px 2px rgba(255, 255, 255, 0.5);
+      transition: 0.2s;
+    }
+
+    .ekspor-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .ekspor-btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="parallax-bg bg-grid"></div>
+  <div class="parallax-bg bg-aurora"></div>
+  <div class="parallax-bg bg-glow" id="bgGlow"></div>
+
+  <div class="kucing-follower" id="kucingFollower" aria-hidden="true">
+    <div class="kucing-inner" id="kucingInner">
+      <svg viewBox="0 0 72 72" width="68" height="68">
+        <path class="kucing-ekor" d="M22 48 C8 46, 6 28, 16 24" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round" />
+        <ellipse cx="36" cy="47" rx="15" ry="12" fill="#fb923c" />
+        <ellipse cx="38" cy="49" rx="9" ry="7" fill="#ffedd5" />
+        <circle cx="29" cy="57" r="4.2" fill="#f97316" />
+        <circle cx="44" cy="57" r="4.2" fill="#f97316" />
+        <polygon points="24,25 22,12 32,20" fill="#fb923c" />
+        <polygon points="25,23 24,15 30,20" fill="#fed7aa" />
+        <polygon points="48,25 50,12 40,20" fill="#fb923c" />
+        <polygon points="47,23 48,15 42,20" fill="#fed7aa" />
+        <circle cx="36" cy="29" r="14" fill="#fb923c" />
+        <path d="M36 16 L36 21 M32 17 L33 21 M40 17 L39 21" stroke="#ea580c" stroke-width="2" stroke-linecap="round" />
+        <circle cx="31" cy="29" r="3.2" fill="#1e293b" />
+        <circle cx="42" cy="29" r="3.2" fill="#1e293b" />
+        <circle cx="32" cy="27.8" r="1.2" fill="#ffffff" />
+        <circle cx="43" cy="27.8" r="1.2" fill="#ffffff" />
+        <polygon points="36.5,32.5 34.2,35.2 38.8,35.2" fill="#fb7185" />
+        <path d="M32.5 37 Q34.5 39.5 36.5 37 Q38.5 39.5 40.5 37" fill="none" stroke="#7c2d12" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="20" y1="31" x2="28" y2="32.5" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="20" y1="35.5" x2="28" y2="35" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="45" y1="32.5" x2="53" y2="31" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="45" y1="35" x2="53" y2="35.5" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
+      </svg>
+    </div>
+  </div>
+
+  <div class="container">
+    <h2>Admin Absensi OSIS</h2>
+
+    <div class="filter-box">
+      <input type="date" id="pilihTanggal" class="tgl-picker" onchange="muatData()">
+      <button type="button" class="refresh-btn" id="btnRefresh" onclick="muatData()">
+        Muat Ulang
+      </button>
+    </div>
+
+    <div id="daftarAbsen" class="list-wrap">
+      <div class="kosong">Memuat data...</div>
+    </div>
+
+    <div class="pesan" id="pesan"></div>
+
+    <div class="panel-bawah">
+      <span class="panel-judul">Reset Password Anggota</span>
+      <div class="reset-grid">
+        <input type="text" id="resetNis" class="reset-input" placeholder="NIS (mis. 2526-07-082)">
+        <input type="text" id="resetPasswordBaru" class="reset-input" placeholder="Password baru (min. 4)">
+        <button type="button" class="reset-btn" id="btnResetPw" onclick="resetPasswordAnggota()">
+          Reset Password
+        </button>
+      </div>
+    </div>
+
+    <div class="panel-bawah">
+      <label class="panel-judul" for="pilihBulanEkspor">Ekspor Rekap (Excel / CSV)</label>
+      <div class="ekspor-row">
+        <select id="pilihBulanEkspor" class="ekspor-select">
+          <option value="Januari">Ekspor Rekap Januari</option>
+          <option value="Februari">Ekspor Rekap Februari</option>
+          <option value="Maret">Ekspor Rekap Maret</option>
+          <option value="April">Ekspor Rekap April</option>
+          <option value="Mei">Ekspor Rekap Mei</option>
+          <option value="Juni">Ekspor Rekap Juni</option>
+          <option value="Juli">Ekspor Rekap Juli</option>
+          <option value="Agustus">Ekspor Rekap Agustus</option>
+          <option value="September">Ekspor Rekap September</option>
+          <option value="Oktober">Ekspor Rekap Oktober</option>
+          <option value="November">Ekspor Rekap November</option>
+          <option value="Desember">Ekspor Rekap Desember</option>
+        </select>
+        <button type="button" class="ekspor-btn" id="btnEkspor" onclick="eksporRekap()">
+          Unduh
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const bgGlow = document.getElementById('bgGlow');
+    window.addEventListener('scroll', () => {
+      bgGlow.style.transform = `translate3d(0, ${-window.scrollY * 0.25}px, 0)`;
+    }, { passive: true });
+
+    // Kucing oren mengikuti kursor / jari
+    const kucingEl = document.getElementById('kucingFollower');
+    const kucingInner = document.getElementById('kucingInner');
+    let targetX = window.innerWidth * 0.5;
+    let targetY = 120;
+    let currentX = targetX;
+    let currentY = targetY;
+    let aktif = false;
+
+    function perbaruiTargetPointer(clientX, clientY) {
+      targetX = clientX - 34;
+      targetY = clientY - 34;
+      if (!aktif) {
+        currentX = targetX;
+        currentY = targetY;
+        aktif = true;
+      }
+      if (targetX > currentX + 2) {
+        kucingInner.classList.add('balik');
+      } else if (targetX < currentX - 2) {
+        kucingInner.classList.remove('balik');
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      perbaruiTargetPointer(e.clientX, e.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) {
+        perbaruiTargetPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) {
+        perbaruiTargetPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: true });
+
+    function animasiKucing() {
+      if (aktif) {
+        currentX += (targetX - currentX) * 0.14;
+        currentY += (targetY - currentY) * 0.14;
+        kucingEl.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
+      }
+      requestAnimationFrame(animasiKucing);
+    }
+    requestAnimationFrame(animasiKucing);
+
+    const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbz4jCLUQfewcTVjoNUYH5E7xi0vd-vx9C646mjVCte3WF4iU5mr1F9Q2ceY3h8d9AdC/exec";
+
+    const DAFTAR_BULAN = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+
+    function getTanggalHariIniISO() {
+      const sekarang = new Date();
+      const tahun = String(sekarang.getFullYear());
+      const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+      const tanggal = String(sekarang.getDate()).padStart(2, "0");
+      return `${tahun}-${bulan}-${tanggal}`;
+    }
+
+    const inputTanggal = document.getElementById("pilihTanggal");
+    const selectBulanEkspor = document.getElementById("pilihBulanEkspor");
+
+    inputTanggal.value = getTanggalHariIniISO();
+    selectBulanEkspor.value = DAFTAR_BULAN[new Date().getMonth()];
+
+    function tampilkanPesan(teks, tipe) {
+      const el = document.getElementById("pesan");
+      el.textContent = teks;
+      el.className = `pesan ${tipe}`;
+      el.style.display = "block";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function muatData() {
+      const container = document.getElementById("daftarAbsen");
+      const btnRefresh = document.getElementById("btnRefresh");
+      const tanggalDipilih = inputTanggal.value || getTanggalHariIniISO();
+
+      btnRefresh.disabled = true;
+      btnRefresh.textContent = "Memuat...";
+      document.getElementById("pesan").style.display = "none";
+
+      try {
+        const res = await fetch(`${URL_SCRIPT}?action=list&tanggal=${encodeURIComponent(tanggalDipilih)}&_=${Date.now()}`, {
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const hasil = await res.json();
+
+        if (!hasil.sukses) {
+          container.innerHTML = `<div class="kosong">${escapeHtml(hasil.pesan || "Gagal memuat data.")}</div>`;
+          return;
+        }
+
+        const list = hasil.data || [];
+        if (list.length === 0) {
+          container.innerHTML = `<div class="kosong">Belum ada data absensi pada tanggal ini.</div>`;
+          return;
+        }
+
+        container.innerHTML = list.map(item => {
+          const statusLower = String(item.status || "").toLowerCase();
+          const badgeClass = statusLower === "masuk"
+            ? "badge-masuk"
+            : statusLower === "izin"
+              ? "badge-izin"
+              : "badge-sakit";
+
+          const alasanBersih = String(item.alasan || "").trim();
+          const punyaAlasan = statusLower !== "masuk" && alasanBersih !== "" && alasanBersih !== "-";
+
+          const bagianAlasan = punyaAlasan
+            ? `<span class="alasan-teks">${escapeHtml(alasanBersih)}</span>`
+            : "";
+
+          const tglItem = item.tanggal || tanggalDipilih;
+
+          return `
+            <div class="item-card">
+              <div class="nama-baris">${escapeHtml(item.nama)}</div>
+              <div class="detail-baris">
+                <span class="badge ${badgeClass}">${escapeHtml(statusLower)}</span>
+                ${bagianAlasan}
+                <button type="button" class="btn-hapus" onclick="hapusData('${escapeHtml(item.nama)}', '${escapeHtml(tglItem)}', '${escapeHtml(item.status)}', this)">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+      } catch (err) {
+        container.innerHTML = `<div class="kosong">Gagal terhubung ke server. Periksa koneksi atau URL script.</div>`;
+      } finally {
+        btnRefresh.disabled = false;
+        btnRefresh.textContent = "Muat Ulang";
+      }
+    }
+
+    async function resetPasswordAnggota() {
+      const nisInput = document.getElementById("resetNis");
+      const pwInput = document.getElementById("resetPasswordBaru");
+      const btnReset = document.getElementById("btnResetPw");
+
+      const nis = nisInput.value.trim();
+      const passwordBaru = pwInput.value.trim();
+
+      document.getElementById("pesan").style.display = "none";
+
+      if (!nis || !passwordBaru) {
+        tampilkanPesan("Isi NIS dan password baru dulu ya.", "gagal");
+        return;
+      }
+
+      if (passwordBaru.length < 4) {
+        tampilkanPesan("Password baru minimal 4 karakter.", "gagal");
+        return;
+      }
+
+      if (!confirm(`Reset password untuk NIS "${nis}" menjadi "${passwordBaru}"?`)) return;
+
+      btnReset.disabled = true;
+      btnReset.textContent = "...";
+
+      try {
+        const res = await fetch(URL_SCRIPT, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "reset-password",
+            nis: nis,
+            passwordBaru: passwordBaru
+          })
+        });
+
+        const hasil = await res.json();
+        if (hasil && hasil.sukses) {
+          tampilkanPesan(hasil.pesan || `Password NIS ${nis} berhasil direset.`, "sukses");
+          nisInput.value = "";
+          pwInput.value = "";
+        } else {
+          tampilkanPesan((hasil && hasil.pesan) || "Gagal mereset password.", "gagal");
+        }
+      } catch (err) {
+        tampilkanPesan("Gagal mereset password, periksa koneksi atau script.", "gagal");
+      } finally {
+        btnReset.disabled = false;
+        btnReset.textContent = "Reset Password";
+      }
+    }
+
+    async function hapusData(nama, tanggal, status, btn) {
+      if (!confirm(`Yakin ingin menghapus absensi "${nama}"?`)) return;
+
+      btn.disabled = true;
+      btn.textContent = "...";
+      document.getElementById("pesan").style.display = "none";
+
+      try {
+        const res = await fetch(URL_SCRIPT, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "delete",
+            nama: nama,
+            tanggal: tanggal,
+            status: status
+          })
+        });
+
+        const hasil = await res.json();
+        if (hasil.sukses) {
+          tampilkanPesan(hasil.pesan || `Data ${nama} berhasil dihapus.`, "sukses");
+          await muatData();
+        } else {
+          tampilkanPesan(hasil.pesan || "Gagal menghapus data.", "gagal");
+          btn.disabled = false;
+          btn.textContent = "Hapus";
+        }
+      } catch (err) {
+        tampilkanPesan("Gagal menghapus, periksa koneksi lalu coba lagi.", "gagal");
+        btn.disabled = false;
+        btn.textContent = "Hapus";
+      }
+    }
+
+    async function eksporRekap() {
+      const bulan = selectBulanEkspor.value;
+      const btnEkspor = document.getElementById("btnEkspor");
+
+      btnEkspor.disabled = true;
+      btnEkspor.textContent = "...";
+      document.getElementById("pesan").style.display = "none";
+
+      try {
+        const res = await fetch(`${URL_SCRIPT}?action=export&bulan=${encodeURIComponent(bulan)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const hasil = await res.json();
+
+        if (!hasil.sukses || !hasil.csv) {
+          tampilkanPesan(hasil.pesan || `Rekap ${bulan} tidak tersedia.`, "gagal");
+          return;
+        }
+
+        const bom = "\uFEFF";
+        const blob = new Blob([bom + hasil.csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = hasil.namaFile || `Rekap_${bulan}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        tampilkanPesan(`File ${link.download} berhasil diunduh!`, "sukses");
+      } catch (err) {
+        tampilkanPesan("Gagal mengekspor rekap. Periksa koneksi atau script.", "gagal");
+      } finally {
+        btnEkspor.disabled = false;
+        btnEkspor.textContent = "Unduh";
+      }
+    }
+
+    muatData();
+  </script>
+</body>
+</html>
