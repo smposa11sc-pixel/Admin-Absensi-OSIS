@@ -73,38 +73,35 @@
         radial-gradient(circle at 30% 80%, rgba(56, 189, 248, 0.14), transparent 38%);
     }
 
-    /* KUCING OREN MENGIKUTI KURSOR / JARI */
-    .kucing-follower {
+    /* KANVAS KUCING 3D KECIL */
+    .kucing-3d-wrap {
       position: fixed;
       top: 0;
       left: 0;
-      width: 68px;
-      height: 68px;
+      width: 66px;
+      height: 66px;
       z-index: 20;
-      pointer-events: none;
-      transform: translate3d(-120px, -120px, 0);
+      pointer-events: auto;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transform: translate3d(40px, 80px, 0);
       will-change: transform;
+      cursor: grab;
       filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.22));
+      transition: filter 0.2s ease, transform 0.04s linear;
     }
 
-    .kucing-inner {
+    .kucing-3d-wrap.siap-geser {
+      cursor: grabbing;
+      filter: drop-shadow(0 12px 20px rgba(249, 115, 22, 0.42));
+    }
+
+    #kucing3dCanvas {
       width: 100%;
       height: 100%;
-      transition: transform 0.18s ease-out;
-    }
-
-    .kucing-inner.balik {
-      transform: scaleX(-1);
-    }
-
-    .kucing-ekor {
-      transform-origin: 18px 46px;
-      animation: goyangEkor 1.4s ease-in-out infinite alternate;
-    }
-
-    @keyframes goyangEkor {
-      0% { transform: rotate(-14deg); }
-      100% { transform: rotate(16deg); }
+      display: block;
+      pointer-events: none;
     }
 
     .container {
@@ -441,32 +438,9 @@
   <div class="parallax-bg bg-aurora"></div>
   <div class="parallax-bg bg-glow" id="bgGlow"></div>
 
-  <div class="kucing-follower" id="kucingFollower" aria-hidden="true">
-    <div class="kucing-inner" id="kucingInner">
-      <svg viewBox="0 0 72 72" width="68" height="68">
-        <path class="kucing-ekor" d="M22 48 C8 46, 6 28, 16 24" fill="none" stroke="#f97316" stroke-width="6" stroke-linecap="round" />
-        <ellipse cx="36" cy="47" rx="15" ry="12" fill="#fb923c" />
-        <ellipse cx="38" cy="49" rx="9" ry="7" fill="#ffedd5" />
-        <circle cx="29" cy="57" r="4.2" fill="#f97316" />
-        <circle cx="44" cy="57" r="4.2" fill="#f97316" />
-        <polygon points="24,25 22,12 32,20" fill="#fb923c" />
-        <polygon points="25,23 24,15 30,20" fill="#fed7aa" />
-        <polygon points="48,25 50,12 40,20" fill="#fb923c" />
-        <polygon points="47,23 48,15 42,20" fill="#fed7aa" />
-        <circle cx="36" cy="29" r="14" fill="#fb923c" />
-        <path d="M36 16 L36 21 M32 17 L33 21 M40 17 L39 21" stroke="#ea580c" stroke-width="2" stroke-linecap="round" />
-        <circle cx="31" cy="29" r="3.2" fill="#1e293b" />
-        <circle cx="42" cy="29" r="3.2" fill="#1e293b" />
-        <circle cx="32" cy="27.8" r="1.2" fill="#ffffff" />
-        <circle cx="43" cy="27.8" r="1.2" fill="#ffffff" />
-        <polygon points="36.5,32.5 34.2,35.2 38.8,35.2" fill="#fb7185" />
-        <path d="M32.5 37 Q34.5 39.5 36.5 37 Q38.5 39.5 40.5 37" fill="none" stroke="#7c2d12" stroke-width="1.6" stroke-linecap="round" />
-        <line x1="20" y1="31" x2="28" y2="32.5" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
-        <line x1="20" y1="35.5" x2="28" y2="35" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
-        <line x1="45" y1="32.5" x2="53" y2="31" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
-        <line x1="45" y1="35" x2="53" y2="35.5" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round" />
-      </svg>
-    </div>
+  <!-- KUCING OREN 3D KECIL BERBULU HALUS -->
+  <div class="kucing-3d-wrap" id="kucing3dWrap" aria-label="Kucing oren 3D">
+    <canvas id="kucing3dCanvas"></canvas>
   </div>
 
   <div class="container">
@@ -520,61 +494,374 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
     const bgGlow = document.getElementById('bgGlow');
     window.addEventListener('scroll', () => {
       bgGlow.style.transform = `translate3d(0, ${-window.scrollY * 0.25}px, 0)`;
     }, { passive: true });
 
-    // Kucing oren mengikuti kursor / jari
-    const kucingEl = document.getElementById('kucingFollower');
-    const kucingInner = document.getElementById('kucingInner');
-    let targetX = window.innerWidth * 0.5;
-    let targetY = 120;
-    let currentX = targetX;
-    let currentY = targetY;
-    let aktif = false;
+    // KUCING OREN 3D: BULU HALUS, DUDUK SAAT DIAM, NYAMPERIN SAAT DIKLIK/DIGESER, DRAG SETELAH TAHAN 2 DETIK
+    (function initKucing3D() {
+      const wrap = document.getElementById('kucing3dWrap');
+      const canvas = document.getElementById('kucing3dCanvas');
+      if (!wrap || !canvas || typeof THREE === 'undefined') return;
 
-    function perbaruiTargetPointer(clientX, clientY) {
-      targetX = clientX - 34;
-      targetY = clientY - 34;
-      if (!aktif) {
-        currentX = targetX;
-        currentY = targetY;
-        aktif = true;
-      }
-      if (targetX > currentX + 2) {
-        kucingInner.classList.add('balik');
-      } else if (targetX < currentX - 2) {
-        kucingInner.classList.remove('balik');
-      }
-    }
+      const UKURAN = 66;
+      const SETENGAH = UKURAN / 2;
 
-    window.addEventListener('mousemove', (e) => {
-      perbaruiTargetPointer(e.clientX, e.clientY);
-    }, { passive: true });
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(UKURAN, UKURAN);
 
-    window.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches[0]) {
-        perbaruiTargetPointer(e.touches[0].clientX, e.touches[0].clientY);
-      }
-    }, { passive: true });
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+      camera.position.set(0, 1.35, 5.2);
+      camera.lookAt(0, 0.65, 0);
 
-    window.addEventListener('touchmove', (e) => {
-      if (e.touches && e.touches[0]) {
-        perbaruiTargetPointer(e.touches[0].clientX, e.touches[0].clientY);
-      }
-    }, { passive: true });
+      // Pencahayaan lembut agar bulu halus terlihat empuk & membulat
+      const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0xfdba74, 1.25);
+      scene.add(hemiLight);
 
-    function animasiKucing() {
-      if (aktif) {
-        currentX += (targetX - currentX) * 0.14;
-        currentY += (targetY - currentY) * 0.14;
-        kucingEl.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(2.5, 4.5, 3.5);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0xffedd5, 0.65);
+      rimLight.position.set(-3, 2, -2);
+      scene.add(rimLight);
+
+      // Tekstur bulu halus (noise lembut tanpa garis tajam/berduri)
+      function buatTeksturBuluHalus(warnaDasar, warnaBulu, warnaSorot) {
+        const texCanvas = document.createElement('canvas');
+        texCanvas.width = 256;
+        texCanvas.height = 256;
+        const ctx = texCanvas.getContext('2d');
+
+        ctx.fillStyle = warnaDasar;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Gradasi lembut seperti beludru/bulu pendek halus
+        const grad = ctx.createRadialGradient(128, 100, 15, 128, 128, 145);
+        grad.addColorStop(0, warnaSorot);
+        grad.addColorStop(0.65, warnaDasar);
+        grad.addColorStop(1, warnaBulu);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 256);
+
+        // Serat bulu sangat halus & pendek dengan alpha rendah
+        for (let i = 0; i < 1400; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          const len = 3 + Math.random() * 5;
+          const angle = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35;
+          ctx.strokeStyle = i % 3 === 0 ? warnaSorot : warnaBulu;
+          ctx.globalAlpha = 0.08 + Math.random() * 0.08;
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        const texture = new THREE.CanvasTexture(texCanvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.repeat.set(2, 2);
+        return texture;
       }
-      requestAnimationFrame(animasiKucing);
-    }
-    requestAnimationFrame(animasiKucing);
+
+      const buluOrenTex = buatTeksturBuluHalus('#fb923c', '#ea580c', '#fed7aa');
+      const buluKremTex = buatTeksturBuluHalus('#fff7ed', '#fed7aa', '#ffffff');
+
+      const matBuluOren = new THREE.MeshStandardMaterial({
+        map: buluOrenTex,
+        roughness: 0.88,
+        metalness: 0.02
+      });
+
+      const matBuluKrem = new THREE.MeshStandardMaterial({
+        map: buluKremTex,
+        roughness: 0.9,
+        metalness: 0.0
+      });
+
+      const matMata = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.25,
+        metalness: 0.1
+      });
+
+      const matKilauMata = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const matHidung = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+
+      // Rakit tubuh kucing 3D (menghadap +Z)
+      const rootKucing = new THREE.Group();
+      scene.add(rootKucing);
+
+      // Badan duduk membulat
+      const badanGeo = new THREE.SphereGeometry(0.72, 28, 24);
+      badanGeo.scale(0.95, 1.12, 0.92);
+      const badanMesh = new THREE.Mesh(badanGeo, matBuluOren);
+      badanMesh.position.set(0, 0.52, -0.05);
+      rootKucing.add(badanMesh);
+
+      // Dada putih/krem halus
+      const dadaGeo = new THREE.SphereGeometry(0.46, 22, 20);
+      dadaGeo.scale(0.85, 0.95, 0.55);
+      const dadaMesh = new THREE.Mesh(dadaGeo, matBuluKrem);
+      dadaMesh.position.set(0, 0.56, 0.42);
+      rootKucing.add(dadaMesh);
+
+      // Kepala membulat halus
+      const kepalaGroup = new THREE.Group();
+      kepalaGroup.position.set(0, 1.38, 0.12);
+      rootKucing.add(kepalaGroup);
+
+      const kepalaGeo = new THREE.SphereGeometry(0.62, 28, 24);
+      kepalaGeo.scale(1.06, 0.96, 0.98);
+      const kepalaMesh = new THREE.Mesh(kepalaGeo, matBuluOren);
+      kepalaGroup.add(kepalaMesh);
+
+      // Moncong / pipi lembut
+      const moncongGeo = new THREE.SphereGeometry(0.24, 18, 16);
+      moncongGeo.scale(1.25, 0.8, 0.75);
+      const moncongMesh = new THREE.Mesh(moncongGeo, matBuluKrem);
+      moncongMesh.position.set(0, -0.14, 0.52);
+      kepalaGroup.add(moncongMesh);
+
+      // Telinga tumpul & membulat (bukan duri tajam)
+      function buatTelinga(sisi) {
+        const telingaGroup = new THREE.Group();
+        const luarGeo = new THREE.ConeGeometry(0.24, 0.42, 20);
+        const luarMesh = new THREE.Mesh(luarGeo, matBuluOren);
+        luarMesh.scale.set(1, 1, 0.65);
+        telingaGroup.add(luarMesh);
+
+        const dalamGeo = new THREE.ConeGeometry(0.13, 0.26, 16);
+        const dalamMesh = new THREE.Mesh(dalamGeo, matBuluKrem);
+        dalamMesh.scale.set(1, 1, 0.65);
+        dalamMesh.position.set(0, -0.03, 0.05);
+        telingaGroup.add(dalamMesh);
+
+        telingaGroup.position.set(sisi * 0.42, 0.48, 0.02);
+        telingaGroup.rotation.z = -sisi * 0.34;
+        telingaGroup.rotation.x = 0.12;
+        return telingaGroup;
+      }
+      kepalaGroup.add(buatTelinga(-1));
+      kepalaGroup.add(buatTelinga(1));
+
+      // Mata + titik kilau
+      function buatMata(sisi) {
+        const mataGroup = new THREE.Group();
+        const bolaGeo = new THREE.SphereGeometry(0.105, 16, 16);
+        bolaGeo.scale(1, 1.08, 0.65);
+        const bolaMesh = new THREE.Mesh(bolaGeo, matMata);
+        mataGroup.add(bolaMesh);
+
+        const kilauGeo = new THREE.SphereGeometry(0.035, 10, 10);
+        const kilauMesh = new THREE.Mesh(kilauGeo, matKilauMata);
+        kilauMesh.position.set(0.03, 0.035, 0.055);
+        mataGroup.add(kilauMesh);
+
+        mataGroup.position.set(sisi * 0.22, 0.06, 0.54);
+        return mataGroup;
+      }
+      kepalaGroup.add(buatMata(-1));
+      kepalaGroup.add(buatMata(1));
+
+      // Hidung kecil
+      const hidungGeo = new THREE.SphereGeometry(0.065, 14, 12);
+      hidungGeo.scale(1.15, 0.75, 0.7);
+      const hidungMesh = new THREE.Mesh(hidungGeo, matHidung);
+      hidungMesh.position.set(0, -0.05, 0.61);
+      kepalaGroup.add(hidungMesh);
+
+      // Kaki depan & belakang (untuk animasi duduk & melangkah saat berjalan)
+      function buatKaki(radiusX, radiusY, radiusZ) {
+        const geo = new THREE.SphereGeometry(1, 18, 16);
+        geo.scale(radiusX, radiusY, radiusZ);
+        return new THREE.Mesh(geo, matBuluOren);
+      }
+
+      const kakiDepanKiri = buatKaki(0.16, 0.26, 0.2);
+      kakiDepanKiri.position.set(-0.28, 0.22, 0.42);
+      rootKucing.add(kakiDepanKiri);
+
+      const kakiDepanKanan = buatKaki(0.16, 0.26, 0.2);
+      kakiDepanKanan.position.set(0.28, 0.22, 0.42);
+      rootKucing.add(kakiDepanKanan);
+
+      const kakiBelakangKiri = buatKaki(0.2, 0.16, 0.28);
+      kakiBelakangKiri.position.set(-0.44, 0.12, 0.06);
+      rootKucing.add(kakiBelakangKiri);
+
+      const kakiBelakangKanan = buatKaki(0.2, 0.16, 0.28);
+      kakiBelakangKanan.position.set(0.44, 0.12, 0.06);
+      rootKucing.add(kakiBelakangKanan);
+
+      // Ekor melengkung halus (tube smooth tanpa sudut tajam)
+      const ekorCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.22, -0.62),
+        new THREE.Vector3(0, 0.48, -0.95),
+        new THREE.Vector3(0.18, 0.85, -1.02),
+        new THREE.Vector3(0.32, 1.15, -0.82)
+      ]);
+      const ekorGeo = new THREE.TubeGeometry(ekorCurve, 24, 0.11, 14, false);
+      const ekorMesh = new THREE.Mesh(ekorGeo, matBuluOren);
+      rootKucing.add(ekorMesh);
+
+      // Status gerak & interaksi tahan 2 detik
+      let posX = Math.max(16, window.innerWidth * 0.5 - SETENGAH);
+      let posY = 96;
+      let targetX = posX;
+      let targetY = posY;
+      let sedangJalan = false;
+      let sedangDrag = false;
+      let timerTahan2Detik = null;
+      let pointerAktifId = null;
+
+      function clampPosisi(x, y) {
+        const maxX = Math.max(8, window.innerWidth - UKURAN - 8);
+        const maxY = Math.max(8, window.innerHeight - UKURAN - 8);
+        return {
+          x: Math.min(Math.max(8, x), maxX),
+          y: Math.min(Math.max(8, y), maxY)
+        };
+      }
+
+      function perbaruiPosisiDOM() {
+        wrap.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0)`;
+      }
+      perbaruiPosisiDOM();
+
+      function perintahkanJalanKe(clientX, clientY) {
+        if (sedangDrag) return;
+        const clamped = clampPosisi(clientX - SETENGAH, clientY - SETENGAH);
+        targetX = clamped.x;
+        targetY = clamped.y;
+        sedangJalan = true;
+      }
+
+      // Saat menekan kucing selama 2 detik, aktifkan mode drag bebas
+      wrap.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        pointerAktifId = e.pointerId;
+        clearTimeout(timerTahan2Detik);
+
+        timerTahan2Detik = setTimeout(() => {
+          sedangDrag = true;
+          sedangJalan = false;
+          wrap.classList.add('siap-geser');
+          try {
+            wrap.setPointerCapture(e.pointerId);
+          } catch (_) {}
+        }, 2000);
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (sedangDrag && e.pointerId === pointerAktifId) {
+          const clamped = clampPosisi(e.clientX - SETENGAH, e.clientY - SETENGAH);
+          posX = clamped.x;
+          posY = clamped.y;
+          targetX = posX;
+          targetY = posY;
+          perbaruiPosisiDOM();
+        } else if (!sedangDrag && e.pointerType !== 'mouse' && pointerAktifId === null) {
+          // Saat jari menggeser layar di luar kucing, kucing ikut menyamperin
+          perintahkanJalanKe(e.clientX, e.clientY);
+        }
+      }, { passive: true });
+
+      function akhiriTekanan(e) {
+        if (pointerAktifId !== null && e.pointerId === pointerAktifId) {
+          clearTimeout(timerTahan2Detik);
+          timerTahan2Detik = null;
+          pointerAktifId = null;
+          if (sedangDrag) {
+            sedangDrag = false;
+            wrap.classList.remove('siap-geser');
+          }
+        }
+      }
+
+      window.addEventListener('pointerup', akhiriTekanan);
+      window.addEventListener('pointercancel', akhiriTekanan);
+
+      // Saat mengeklik bagian layar mana pun, kucing berjalan menyamperin
+      document.addEventListener('click', (e) => {
+        if (sedangDrag) return;
+        if (e.target.closest('#kucing3dWrap')) return;
+        perintahkanJalanKe(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        const clamped = clampPosisi(posX, posY);
+        posX = clamped.x;
+        posY = clamped.y;
+        targetX = clamped.x;
+        targetY = clamped.y;
+        perbaruiPosisiDOM();
+      });
+
+      const clock = new THREE.Clock();
+
+      function animasi() {
+        const t = clock.getElapsedTime();
+        const dx = targetX - posX;
+        const dy = targetY - posY;
+        const jarak = Math.hypot(dx, dy);
+
+        if (!sedangDrag && sedangJalan && jarak > 2.5) {
+          const langkah = Math.min(3.1, Math.max(1.2, jarak * 0.055));
+          posX += (dx / jarak) * langkah;
+          posY += (dy / jarak) * langkah;
+          perbaruiPosisiDOM();
+
+          // Arahkan hadap kucing sesuai arah jalan
+          const sudutHadap = Math.atan2(dx, dy * 0.35);
+          rootKucing.rotation.y += (Math.max(-0.85, Math.min(0.85, sudutHadap)) - rootKucing.rotation.y) * 0.16;
+
+          // Animasi jalan: ayunan badan & langkah kaki halus
+          const ayun = Math.sin(t * 14);
+          badanMesh.position.y = 0.56 + Math.abs(ayun) * 0.06;
+          kepalaGroup.position.y = 1.42 + Math.abs(ayun) * 0.06;
+          kepalaGroup.rotation.z = ayun * 0.06;
+
+          kakiDepanKiri.position.y = 0.26 + ayun * 0.11;
+          kakiDepanKanan.position.y = 0.26 - ayun * 0.11;
+          kakiBelakangKiri.position.y = 0.16 - ayun * 0.08;
+          kakiBelakangKanan.position.y = 0.16 + ayun * 0.08;
+        } else {
+          if (!sedangDrag && jarak <= 2.5) {
+            sedangJalan = false;
+          }
+
+          // Posisi duduk tenang saat tidak berjalan
+          const napas = Math.sin(t * 2.4);
+          badanMesh.position.y = 0.52 + napas * 0.015;
+          kepalaGroup.position.y = 1.38 + napas * 0.018;
+          kepalaGroup.rotation.z = Math.sin(t * 1.4) * 0.04;
+          rootKucing.rotation.y += (Math.sin(t * 0.8) * 0.14 - rootKucing.rotation.y) * 0.08;
+
+          kakiDepanKiri.position.y += (0.22 - kakiDepanKiri.position.y) * 0.15;
+          kakiDepanKanan.position.y += (0.22 - kakiDepanKanan.position.y) * 0.15;
+          kakiBelakangKiri.position.y += (0.12 - kakiBelakangKiri.position.y) * 0.15;
+          kakiBelakangKanan.position.y += (0.12 - kakiBelakangKanan.position.y) * 0.15;
+        }
+
+        // Gerak ekor halus
+        ekorMesh.rotation.z = Math.sin(t * (sedangJalan ? 8 : 3.2)) * 0.25;
+        ekorMesh.rotation.x = Math.cos(t * 2.5) * 0.08;
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animasi);
+      }
+
+      animasi();
+    })();
 
     const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbz4jCLUQfewcTVjoNUYH5E7xi0vd-vx9C646mjVCte3WF4iU5mr1F9Q2ceY3h8d9AdC/exec";
 
